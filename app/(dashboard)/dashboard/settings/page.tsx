@@ -12,7 +12,8 @@ export default function SettingsPage() {
       <PageHeader
         title="설정"
         description="계정 및 애플리케이션 설정을 관리하세요"
-        breadcrumbs={[{ label: "대시보드", href: "/dashboard" }, { label: "설정" }]}
+        breadcrumbs={[{ label: "대시보드", href: "/dashboard" }]}
+        currentPage="설정"
       />
 
       <Card>
