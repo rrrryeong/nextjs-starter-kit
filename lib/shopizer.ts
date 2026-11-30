@@ -14,7 +14,8 @@ export type CartItem = Product & { subTotal: number; displaySubTotal?: string; c
 export type Cart = { code: string; products: CartItem[]; quantity: number; subtotal: number; total: number; displaySubTotal?: string; displayTotal?: string; promoCode?: string; order?: number };
 export type Store = { name: string; code: string; currency: string; email?: string; phone?: string; address?: { country?: string } };
 export type Address = { firstName: string; lastName: string; address: string; city: string; postalCode: string; country: string; zone?: string; stateProvince?: string; phone: string };
-export type Customer = { id: number; firstName: string; lastName: string; emailAddress: string; billing?: Address; delivery?: Address };
+export type ApiAddress = { [Key in keyof Address]?: string | null };
+export type Customer = { id: number; firstName: string; lastName: string; emailAddress: string; billing?: ApiAddress | null; delivery?: ApiAddress | null };
 export type Zone = { id: number; code: string; name: string };
 export type Country = { code: string; name: string };
 export type TotalLine = { code: string; module?: string; title: string; value: number; total: string; text?: string };
@@ -51,6 +52,19 @@ export const imageUrl = (image?: Image) => {
 };
 export const photo = (id: string, width = 700) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
 export const cartPath = (code: string) => `cart/${encodeURIComponent(code)}`;
+export function normalizeAddress(value?: ApiAddress | null): Required<Address> {
+  return {
+    firstName: value?.firstName ?? "",
+    lastName: value?.lastName ?? "",
+    address: value?.address ?? "",
+    city: value?.city ?? "",
+    postalCode: value?.postalCode ?? "",
+    country: value?.country ?? "",
+    zone: value?.zone ?? "",
+    stateProvince: value?.stateProvince ?? "",
+    phone: value?.phone ?? "",
+  };
+}
 export function flattenCategories(categories: Category[]): Category[] { return categories.flatMap((c) => [c, ...flattenCategories(c.children || [])]); }
 export function numericTotal(totals: OrderTotals): number | null {
   const total = totals.totals.find((line) => line.module === "total" || line.code.toLowerCase() === "total" || line.code === "order.total.total");

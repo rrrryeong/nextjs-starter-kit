@@ -5,12 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Package, Ticket, Truck } from "lucide-react";
 import { useShop } from "@/components/shop-provider";
 import { CartRow, StoreHeader, StoreFooter } from "@/components/storefront";
-import { cartPath, shopApi, numericTotal, type Address, type Country, type Shipping, type OrderTotals, type Confirmation, type Zone } from "@/lib/shopizer";
+import { cartPath, shopApi, numericTotal, normalizeAddress, type Address, type Country, type Shipping, type OrderTotals, type Confirmation, type Zone } from "@/lib/shopizer";
 
-const emptyAddress: Address = { firstName: "", lastName: "", address: "", city: "", postalCode: "", country: "", zone: "", stateProvince: "", phone: "" };
 export default function OrderPage() {
   const { cart, busy, ready, customer, store, settings, error: cartError, applyPromo, completeOrder, refreshCart, lockCart, unlockCart } = useShop();
-  const [address, setAddress] = useState<Address>(emptyAddress);
+  const [address, setAddress] = useState<Required<Address>>(() => normalizeAddress());
   const [email, setEmail] = useState("");
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryError, setCountryError] = useState("");
@@ -44,8 +43,8 @@ export default function OrderPage() {
   useEffect(() => {
     if (!ready || initialized.current || !store) return;
     initialized.current = true;
-    const saved = customer?.delivery || customer?.billing;
-    setAddress({ ...emptyAddress, ...saved, firstName: saved?.firstName || customer?.firstName || "", lastName: saved?.lastName || customer?.lastName || "", country: saved?.country || store.address?.country || "" });
+    const saved = normalizeAddress(customer?.delivery || customer?.billing);
+    setAddress({ ...saved, firstName: saved.firstName || customer?.firstName || "", lastName: saved.lastName || customer?.lastName || "", country: saved.country || store.address?.country || "" });
     setEmail(customer?.emailAddress || "");
   }, [ready, store, customer]);
   useEffect(() => {
