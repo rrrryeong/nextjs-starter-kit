@@ -1,3 +1,4 @@
+export const DEFAULT_COUNTRY = "KR";
 export type Image = { path?: string; imageUrl?: string; name?: string; imageName?: string };
 export type Category = { id: number; code: string; description?: { name?: string }; children?: Category[] };
 export type OptionValue = { id: number; name?: string; defaultValue?: boolean; description?: string | { name?: string; description?: string }; price?: string };
@@ -12,7 +13,6 @@ export type Product = {
 };
 export type CartItem = Product & { subTotal: number; displaySubTotal?: string; cartItemattributes?: { id: number; option?: { name: string }; optionValue?: { name: string } }[] };
 export type Cart = { code: string; products: CartItem[]; quantity: number; subtotal: number; total: number; displaySubTotal?: string; displayTotal?: string; promoCode?: string; order?: number };
-export type Store = { name: string; code: string; currency: string; email?: string; phone?: string; address?: { country?: string } };
 export type Address = { firstName: string; lastName: string; address: string; city: string; postalCode: string; country: string; zone?: string; stateProvince?: string; phone: string };
 export type ApiAddress = { [Key in keyof Address]?: string | null };
 export type Customer = { id: number; firstName: string; lastName: string; emailAddress: string; billing?: ApiAddress | null; delivery?: ApiAddress | null };
@@ -23,7 +23,7 @@ export type OrderTotals = { total: string; subTotal: string; taxTotal: string; t
 export type ShippingOption = { shippingQuoteOptionId: number; optionName?: string; description?: string; optionPriceText?: string; optionPrice: number; note?: string };
 export type Shipping = { freeShipping: boolean; shippingText?: string; shippingOptions?: ShippingOption[]; selectedShippingOption?: ShippingOption };
 export type PaymentMethod = { module: string; type: string; label: string };
-export type ShopSettings = { store: string; language: string; paymentMethods: PaymentMethod[] };
+export type ShopSettings = { store: string; currency: string; language: string; paymentMethods: PaymentMethod[] };
 export type Order = { id: number; datePurchased: string; orderStatus: string; total: { value?: number; text?: string }; currency: string; products?: { productName?: string; sku?: string; orderedQuantity?: number }[] };
 export type Confirmation = { id: number; total: { grandTotal: string; totals: TotalLine[] }; payment: string; shipping: string };
 

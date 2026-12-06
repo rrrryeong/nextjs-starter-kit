@@ -1,16 +1,16 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, cartPath, shopApi, type Cart, type Customer, type ShopSettings, type Store } from "@/lib/shopizer";
+import { ApiError, cartPath, shopApi, type Cart, type Customer, type ShopSettings } from "@/lib/shopizer";
 
 type ShopContext = {
-  cart: Cart | null; customer: Customer | null; store: Store | null; settings: ShopSettings | null;
+  cart: Cart | null; customer: Customer | null; currency: string; settings: ShopSettings | null;
   ready: boolean; busy: boolean; error: string; clearError: () => void;
   addItem: (sku: string, quantity?: number, attributes?: number[]) => Promise<void>;
   changeItem: (sku: string, quantity: number) => Promise<void>;
   applyPromo: (code: string) => Promise<void>;
   refreshCart: () => Promise<void>; refreshCustomer: () => Promise<void>;
-  refreshStore: () => Promise<void>; logout: () => Promise<void>; completeOrder: () => void;
+  refreshSettings: () => Promise<void>; logout: () => Promise<void>; completeOrder: () => void;
   lockCart: () => boolean; unlockCart: () => void;
 };
 const Context = createContext<ShopContext | null>(null);
@@ -18,7 +18,6 @@ const Context = createContext<ShopContext | null>(null);
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [store, setStore] = useState<Store | null>(null);
   const [settings, setSettings] = useState<ShopSettings | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,9 +35,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const refreshCustomer = useCallback(async () => {
     const session = await shopApi<{ customer: Customer | null }>("session"); setCustomer(session.customer);
   }, []);
-  const refreshStore = useCallback(async () => {
+  const refreshSettings = useCallback(async () => {
     const config = await shopApi<ShopSettings>("settings"); setSettings(config);
-    const merchant = await shopApi<Store>(`store/${encodeURIComponent(config.store)}`); setStore(merchant);
   }, []);
   const refreshCart = useCallback(async () => {
     let code = currentCart.current?.code;
@@ -59,12 +57,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (config.status === "fulfilled") {
         setSettings(config.value); storageKey.current = `ondo-shopizer-cart-${config.value.store}`;
         let code: string | null = null; try { code = localStorage.getItem(storageKey.current); } catch { /* optional storage */ }
-        const loads = await Promise.allSettled([shopApi<Store>(`store/${encodeURIComponent(config.value.store)}`), code ? shopApi<Cart>(cartPath(code)) : Promise.resolve(null)]);
-        if (!active) return;
-        if (loads[0].status === "fulfilled") setStore(loads[0].value); else setError(loads[0].reason.message);
-        if (loads[1].status === "fulfilled") { saveCart(loads[1].value?.order ? null : loads[1].value); cartRestored.current = true; }
-        else if (loads[1].reason instanceof ApiError && loads[1].reason.status === 404) { saveCart(null); cartRestored.current = true; }
-        else setError(loads[1].reason.message);
+        try {
+          const restored = code ? await shopApi<Cart>(cartPath(code)) : null;
+          if (!active) return;
+          saveCart(restored?.order ? null : restored); cartRestored.current = true;
+        } catch (e) {
+          if (!active) return;
+          if (e instanceof ApiError && e.status === 404) { saveCart(null); cartRestored.current = true; }
+          else setError(e instanceof Error ? e.message : "장바구니를 불러오지 못했어요.");
+        }
       } else setError(config.reason.message);
       setReady(true);
     }
@@ -97,6 +98,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   function lockCart() { if (lock.current) return false; lock.current = true; setBusy(true); return true; }
   function unlockCart() { lock.current = false; setBusy(false); }
 
-  return <Context.Provider value={{ cart, customer, store, settings, ready, busy, error, clearError: () => setError(""), addItem, changeItem, applyPromo, refreshCart, refreshCustomer, refreshStore, logout, lockCart, unlockCart, completeOrder: () => saveCart(null) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ cart, customer, currency: settings?.currency || "CAD", settings, ready, busy, error, clearError: () => setError(""), addItem, changeItem, applyPromo, refreshCart, refreshCustomer, refreshSettings, logout, lockCart, unlockCart, completeOrder: () => saveCart(null) }}>{children}</Context.Provider>;
 }
 export function useShop() { const shop = useContext(Context); if (!shop) throw new Error("ShopProvider is required"); return shop; }

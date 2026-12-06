@@ -1,6 +1,6 @@
 import { backendRequest, connectionError, proxyResponse, validOrigin } from "@/lib/shopizer-server";
 const routes: [string, RegExp][] = [
-  ["GET", /^(products|product\/\d+|category|store\/[A-Za-z0-9_-]+|country|zones|config)$/],
+  ["GET", /^(products|product\/\d+|category|country|zones|config)$/],
   ["GET", /^cart\/[A-Za-z0-9_-]+(\/total)?$/], ["POST", /^cart$/], ["PUT", /^cart\/[A-Za-z0-9_-]+$/],
   ["POST", /^cart\/[A-Za-z0-9_-]+\/(shipping|checkout|promo\/[^/]+)$/], ["GET", /^auth\/orders(\/\d+)?$/],
   ["POST", /^auth\/cart\/[A-Za-z0-9_-]+\/checkout$/], ["PATCH", /^auth\/customer\/address$/],
