@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Package, Ticket } from "lucide-react";
 import { useShop } from "@/components/shop-provider";
+import { DeliveryFields } from "@/components/delivery-fields";
 import { CartRow, StoreHeader, StoreFooter } from "@/components/storefront";
-import { DEFAULT_COUNTRY, cartPath, shopApi, money, numericTotal, normalizeAddress, orderTotalLabel, couponUnavailableReason, type Address, type CustomerCoupon, type Shipping, type OrderTotals, type Confirmation, type Zone } from "@/lib/shopizer";
+import { DEFAULT_COUNTRY, cartPath, shopApi, money, numericTotal, customerDeliveryAddress, orderTotalLabel, couponUnavailableReason, type Address, type CustomerCoupon, type Shipping, type OrderTotals, type Confirmation, type Zone } from "@/lib/shopizer";
 
 export default function OrderPage() {
-  const { cart, busy, ready, customer, currency, settings, error: cartError, selectCoupon, completeOrder, refreshCart, lockCart, unlockCart } = useShop();
+  const { cart, busy, ready, customer, currency, settings, error: cartError, selectCoupon, completeOrder, refreshCart, updateCustomer, lockCart, unlockCart } = useShop();
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
   const [couponError, setCouponError] = useState("");
-  const [address, setAddress] = useState<Required<Address>>(() => normalizeAddress({ country: DEFAULT_COUNTRY }));
+  const [address, setAddress] = useState(() => customerDeliveryAddress(null));
   const [email, setEmail] = useState("");
   const [zoneResult, setZoneResult] = useState<{ country: string; items: Zone[] } | null>(null);
   const [zoneError, setZoneError] = useState("");
@@ -52,8 +53,7 @@ export default function OrderPage() {
   useEffect(() => {
     if (!ready || initialized.current) return;
     initialized.current = true;
-    const saved = normalizeAddress(customer?.delivery || customer?.billing);
-    setAddress({ ...saved, firstName: saved.firstName || customer?.firstName || "", lastName: saved.lastName || customer?.lastName || "", country: DEFAULT_COUNTRY, ...(saved.country !== DEFAULT_COUNTRY ? { zone: "", stateProvince: "" } : {}) });
+    setAddress(customerDeliveryAddress(customer));
     setEmail(customer?.emailAddress || "");
   }, [ready, customer]);
   useEffect(() => {
@@ -110,8 +110,14 @@ export default function OrderPage() {
     submitLock.current = true; setSubmitting(true); setError("");
     let checkoutSent = false;
     try {
-      const shopper = { firstName: address.firstName, lastName: address.lastName, emailAddress: customer?.emailAddress || email, billing: address, delivery: address, language: settings?.language, storeCode: settings?.store };
-      if (customer) await shopApi("auth/customer/address", { method: "PATCH", body: JSON.stringify(shopper) });
+      const firstName = customer?.firstName || address.firstName;
+      const lastName = customer?.lastName || address.lastName;
+      const billing = { ...address, firstName, lastName };
+      const shopper = { firstName, lastName, emailAddress: customer?.emailAddress || email, billing, delivery: address, language: settings?.language, storeCode: settings?.store };
+      if (customer) {
+        await shopApi("auth/customer/address", { method: "PATCH", body: JSON.stringify(shopper) });
+        updateCustomer(customer.id, { billing, delivery: address });
+      }
       const payload = { paymentAttemptId: crypto.randomUUID(), currency, customerAgreement: true, ...(quote ? { shippingQuote: quote } : {}), payment: { paymentModule: payment.module, paymentType: payment.type, transactionType: payment.module === "assumed-paid" ? "AUTHORIZECAPTURE" : "AUTHORIZE", amount: String(amount) }, ...(!customer ? { customer: shopper } : {}) };
       checkoutSent = true;
       const confirmation = await shopApi<Confirmation>(`${customer ? "auth/" : ""}${cartPath(cart.code)}/checkout`, { method: "POST", body: JSON.stringify(payload) });
@@ -128,7 +134,11 @@ export default function OrderPage() {
     <form ref={form} onSubmit={submit} className="order-grid"><div>
       <section className="order-section"><h2>주문 상품 <small>{cart?.quantity}개</small></h2>{items.map((p) => <CartRow key={`${p.id}-${p.sku}`} item={p} order />)}{cartError && <p role="alert" className="order-error">{cartError}</p>}</section>
       <section className="order-section"><h2>주문자</h2>{customer ? <div className="account-info"><div><strong>{customer.firstName} {customer.lastName}</strong><p>{customer.emailAddress}</p></div><Link href="/account">내 계정</Link></div> : <><p className="order-note">비회원으로 주문할 수 있어요. <Link href="/account">로그인하기 <ArrowRight size={12} /></Link></p><label className="checkout-email">이메일<input type="email" name="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={working} placeholder="주문 안내를 받을 이메일" /></label></>}</section>
-      <section className="order-section"><h2>배송 정보</h2><div className="delivery-fields"><label>성<input name="lastName" autoComplete="family-name" required maxLength={50} value={address.lastName} onChange={(e) => changeAddress("lastName", e.target.value)} disabled={working} /></label><label>이름<input name="firstName" autoComplete="given-name" required maxLength={50} value={address.firstName} onChange={(e) => changeAddress("firstName", e.target.value)} disabled={working} /></label><label>연락처<input name="phone" type="tel" autoComplete="tel" required maxLength={25} value={address.phone} onChange={(e) => changeAddress("phone", e.target.value)} disabled={working} /></label><label>도시<input name="city" autoComplete="address-level2" required maxLength={100} value={address.city} onChange={(e) => changeAddress("city", e.target.value)} disabled={working} /></label><label>주 / 지역{zones.length ? <select name="zone" autoComplete="address-level1" required value={address.zone || ""} onChange={(e) => changeAddress("zone", e.target.value)} disabled={working}><option value="" disabled>지역 선택</option>{zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}</select> : <input name="state" autoComplete="address-level1" maxLength={100} value={address.stateProvince || ""} onChange={(e) => changeAddress("stateProvince", e.target.value)} disabled={working} />}</label><label className="full-field">주소<input name="address" autoComplete="street-address" required maxLength={200} value={address.address} onChange={(e) => changeAddress("address", e.target.value)} disabled={working} /></label><label>우편번호<input name="postalCode" autoComplete="postal-code" required maxLength={20} value={address.postalCode} onChange={(e) => changeAddress("postalCode", e.target.value)} disabled={working} /></label></div>{zoneError && <p className="order-error" role="alert">{zoneError}<button type="button" onClick={() => setReload((n) => n + 1)}>지역 다시 불러오기</button></p>}</section>
+      <section className="order-section">
+        <h2>배송 정보</h2>
+        <DeliveryFields address={address} zones={zones} disabled={working} onChange={changeAddress} />
+        {zoneError && <p className="order-error" role="alert">{zoneError}<button type="button" onClick={() => setReload((n) => n + 1)}>지역 다시 불러오기</button></p>}
+      </section>
       {customer && <section className="order-section"><h2><Ticket size={19} /> 내 쿠폰</h2>{couponError && <p className="order-error" role="alert">{couponError}</p>}{coupons.length ? <div className="checkout-coupons">{coupons.map((coupon) => {
         const selected = cart?.customerCouponId === coupon.id;
         const unavailable = couponUnavailableReason(coupon, items, currency);

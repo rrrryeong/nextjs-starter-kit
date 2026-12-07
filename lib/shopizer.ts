@@ -16,6 +16,7 @@ export type Cart = { code: string; products: CartItem[]; quantity: number; subto
 export type Address = { firstName: string; lastName: string; address: string; city: string; postalCode: string; country: string; zone?: string; stateProvince?: string; phone: string };
 export type ApiAddress = { [Key in keyof Address]?: string | null };
 export type Customer = { id: number; firstName: string; lastName: string; emailAddress: string; billing?: ApiAddress | null; delivery?: ApiAddress | null };
+export type CustomerDetails = Partial<Pick<Customer, "firstName" | "lastName" | "billing" | "delivery">>;
 export type CustomerCoupon = { id: string; code: string; name: string; discountAmount: number; minimumOrderAmount: number; currency: string; issuedAt: string; expiresAt: string | null; status: "AVAILABLE" | "RESERVED" | "USED" | "EXPIRED" };
 export type Zone = { id: number; code: string; name: string };
 export type Country = { code: string; name: string };
@@ -73,6 +74,18 @@ export function normalizeAddress(value?: ApiAddress | null): Required<Address> {
     zone: value?.zone ?? "",
     stateProvince: value?.stateProvince ?? "",
     phone: value?.phone ?? "",
+  };
+}
+export function customerDeliveryAddress(customer: Customer | null): Required<Address> {
+  const saved = normalizeAddress(customer?.delivery || customer?.billing);
+  const domestic = saved.country === DEFAULT_COUNTRY;
+  return {
+    ...saved,
+    firstName: saved.firstName || customer?.firstName || "",
+    lastName: saved.lastName || customer?.lastName || "",
+    country: DEFAULT_COUNTRY,
+    zone: domestic ? saved.zone : "",
+    stateProvince: domestic ? saved.stateProvince : "",
   };
 }
 export function flattenCategories(categories: Category[]): Category[] { return categories.flatMap((c) => [c, ...flattenCategories(c.children || [])]); }
