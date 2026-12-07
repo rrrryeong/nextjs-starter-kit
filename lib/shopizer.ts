@@ -27,7 +27,11 @@ export type Shipping = { freeShipping: boolean; shippingText?: string; shippingO
 export type PaymentMethod = { module: string; type: string; label: string };
 export type ShopSettings = { store: string; currency: string; language: string; paymentMethods: PaymentMethod[] };
 export type Order = { id: number; datePurchased: string; orderStatus: string; total: { value?: number; text?: string }; currency: string; products?: { productName?: string; sku?: string; orderedQuantity?: number }[] };
-export type Confirmation = { id: number; total: { grandTotal: string; totals: TotalLine[] }; payment: string; shipping: string };
+export const REVIEW_MIN_LENGTH = 10;
+export const REVIEW_MAX_LENGTH = 1000;
+export type Review = { id: number; rating: number; content: string; date: string; author: string; mine: boolean };
+export type ProductReviews = { reviews: Review[]; count: number; average: number; signedIn: boolean; reviewed: boolean };
+export type Confirmation ={ id: number; total: { grandTotal: string; totals: TotalLine[] }; payment: string; shipping: string };
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message); }

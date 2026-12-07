@@ -19,6 +19,15 @@
 - `/api/shopizer` 프록시는 고객용으로 허용한 경로만 제공합니다. 관리자 API와 임의 외부 호스트는 프록시하지 않습니다.
 - 상품 이미지 주소는 Shopizer 서버의 같은 호스트에서 가져옵니다. 외부 CDN을 사용하는 환경은 이미지 프록시에 해당 호스트를 명시적으로 허용해야 합니다.
 
+## 상품 리뷰
+
+상품 상세 하단에서 리뷰 목록·평균 별점을 보고 리뷰를 작성할 수 있습니다. 목록은 `GET /product/{id}/reviews`, 작성은 `POST /auth/products/{id}/reviews`를 사용하며 브라우저는 Next.js 전용 경로 `/api/shopizer/reviews/{productId}`만 호출합니다.
+
+- 리뷰 작성은 로그인한 회원만 가능하며 상품당 한 번만 작성할 수 있습니다. 별점은 1~5점 정수, 내용은 10자 이상 1,000자 이하입니다.
+- Shopizer 작성 API는 본문의 `customerId`를 토큰과 대조하지 않으므로 Next.js 서버가 `auth/customer/profile`로 확인한 회원 ID를 넣습니다. 클라이언트가 보낸 값은 사용하지 않습니다.
+- Shopizer 목록 API는 작성자의 이메일·주소를 포함한 고객 정보를 반환합니다. Next.js 서버는 이를 제거하고 `김*수` 형태로 가린 이름만 전달합니다.
+- 리뷰 수정·삭제는 제공하지 않습니다. Shopizer의 PUT·DELETE 리뷰 API는 경로 변수 이름(`{reviewid}`)과 메서드 인자(`reviewId`)가 달라 현재 동작하지 않습니다.
+
 ## 주문과 결제
 
 로컬 H2 서버는 `/api/v1/checkout/settings`에서 결제 완료 가정 모드를 제공합니다. 이 모드의 `assumed-paid` 결제는 외부 결제사 호출 없이 서버에서 계산한 금액으로 `AUTHORIZECAPTURE` 거래와 `PROCESSED` 주문을 저장합니다. 회원 주문은 실제 주문 내역 API에서 확인할 수 있습니다. 배송 모듈이 없어 견적이 null인 로컬 H2 환경은 배송비 0원으로 처리합니다. `--checkout.assume-paid=false`로 이 모드를 끌 수 있으며 다른 DB에서는 활성화되지 않습니다.
