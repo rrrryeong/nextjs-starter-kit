@@ -120,3 +120,14 @@
   .cart-item .line-total { font-size:10px; }
 }
 @media(prefers-reduced-motion:reduce) { .product-skeleton { animation:none; } .product-image img { transition:none; } }
+.account-coupon-notice { display:flex; align-items:center; gap:16px; padding:20px 24px; margin-bottom:30px; background:#eef2e8; color:#405638; }
+.account-coupon-notice strong,.account-coupons strong,.checkout-coupons strong { font-size:14px; font-weight:500; }
+.account-coupon-notice p,.account-coupons p { font-size:12px; margin-top:5px; color:#697a5e; }
+.account-coupons article { display:flex; justify-content:space-between; gap:20px; padding:20px; margin-bottom:10px; border:1px solid #dfe5d8; }
+.account-coupons small { display:block; margin-top:8px; color:#82907a; font-size:11px; }
+.account-coupons article>span { flex-shrink:0; font-size:11px; color:#567147; }
+.checkout-coupons { display:grid; gap:8px; }
+.checkout-coupons button { width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px; border:1px solid #dce2d0; background:#fffefa; font-size:11px; color:#536546; }
+.checkout-coupons button.selected { border-color:#698458; background:#f0f4e9; }
+.checkout-coupons button:disabled { opacity:.5; }
+.checkout-coupons small { display:block; margin-top:7px; color:#7d8974; }

@@ -12,10 +12,11 @@ export type Product = {
   options?: ProductOption[]; productVirtual?: boolean;
 };
 export type CartItem = Product & { subTotal: number; displaySubTotal?: string; cartItemattributes?: { id: number; option?: { name: string }; optionValue?: { name: string } }[] };
-export type Cart = { code: string; products: CartItem[]; quantity: number; subtotal: number; total: number; displaySubTotal?: string; displayTotal?: string; promoCode?: string; order?: number };
+export type Cart = { code: string; products: CartItem[]; quantity: number; subtotal: number; total: number; displaySubTotal?: string; displayTotal?: string; promoCode?: string; customerCouponId?: string | null; order?: number };
 export type Address = { firstName: string; lastName: string; address: string; city: string; postalCode: string; country: string; zone?: string; stateProvince?: string; phone: string };
 export type ApiAddress = { [Key in keyof Address]?: string | null };
 export type Customer = { id: number; firstName: string; lastName: string; emailAddress: string; billing?: ApiAddress | null; delivery?: ApiAddress | null };
+export type CustomerCoupon = { id: string; code: string; name: string; discountAmount: number; minimumOrderAmount: number; currency: string; issuedAt: string; expiresAt: string | null; status: "AVAILABLE" | "RESERVED" | "USED" | "EXPIRED" };
 export type Zone = { id: number; code: string; name: string };
 export type Country = { code: string; name: string };
 export type TotalLine = { code: string; module?: string; title: string; value: number; total: string; text?: string };
@@ -28,7 +29,7 @@ export type Order = { id: number; datePurchased: string; orderStatus: string; to
 export type Confirmation = { id: number; total: { grandTotal: string; totals: TotalLine[] }; payment: string; shipping: string };
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  constructor(message: string, public status: number, public code?: string) { super(message); }
 }
 export async function shopApi<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
@@ -36,9 +37,18 @@ export async function shopApi<T>(path: string, init: RequestInit = {}): Promise<
   catch { throw new ApiError("연결을 확인한 뒤 다시 시도해 주세요.", 0); }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    const couponMessages: Record<string, string> = {
+      COUPON_MINIMUM_NOT_MET: "쿠폰의 최소 구매 금액을 충족하지 못했어요. 쿠폰 선택을 해제하거나 수량을 확인해 주세요.",
+      COUPON_EXPIRED: "쿠폰 사용 기간이 만료됐어요.",
+      COUPON_NOT_AVAILABLE: "현재 사용할 수 없는 쿠폰이에요.",
+      COUPON_CURRENCY_MISMATCH: "주문 통화가 달라 쿠폰을 사용할 수 없어요.",
+      COUPON_PROMO_CONFLICT: "다른 할인이 적용되어 쿠폰을 사용할 수 없어요.",
+      CART_ALREADY_ORDERED: "이미 주문이 접수된 장바구니예요. 주문 내역을 확인해 주세요.",
+    };
+    const code = data?.code || Object.keys(couponMessages).find((key) => typeof data?.message === "string" && data.message.includes(key));
     const fallback = response.status === 401 ? "로그인 정보를 확인해 주세요." : response.status === 404 ? "요청한 정보를 찾을 수 없어요." : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
-    const message = response.status === 401 ? "이메일과 비밀번호를 확인해 주세요. 세션이 만료되었다면 다시 로그인해 주세요." : response.status === 409 ? "이미 등록된 정보입니다. 입력 내용을 확인해 주세요." : data?.message || fallback;
-    throw new ApiError(message, response.status);
+    const message = couponMessages[code] || (response.status === 401 ? "이메일과 비밀번호를 확인해 주세요. 세션이 만료되었다면 다시 로그인해 주세요." : response.status === 409 && path === "session" ? "이미 등록된 정보입니다. 입력 내용을 확인해 주세요." : data?.message || fallback);
+    throw new ApiError(message, response.status, code);
   }
   return data as T;
 }
@@ -69,4 +79,24 @@ export function flattenCategories(categories: Category[]): Category[] { return c
 export function numericTotal(totals: OrderTotals): number | null {
   const total = totals.totals.find((line) => line.module === "total" || line.code.toLowerCase() === "total" || line.code === "order.total.total");
   return total && Number.isFinite(Number(total.value)) ? Number(total.value) : null;
+}
+
+export function orderTotalLabel(line: TotalLine): string {
+  const labels: Record<string, string> = {
+    rebate: "할인 금액", discount: "할인 금액", subtotal: "소계",
+    shipping: "배송비", handling: "취급 수수료", tax: "세금", total: "총 주문 금액",
+  };
+  const code = line.code.toLowerCase().split(".").at(-1) || "";
+  return labels[code] || labels[line.module?.toLowerCase() || ""] || labels[line.title.trim().toLowerCase()] || line.title;
+}
+
+export function couponUnavailableReason(coupon: CustomerCoupon, items: CartItem[], currency: string, now = Date.now()): string | null {
+  if (coupon.status !== "AVAILABLE") return ({ RESERVED: "사용 중", USED: "사용 완료", EXPIRED: "기간 만료" })[coupon.status];
+  if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() <= now) return "기간 만료";
+  if (coupon.currency !== currency) return "주문 통화가 달라 사용할 수 없어요";
+  const subtotal = items.reduce((sum, item) => sum + Number(item.subTotal), 0);
+  if (!Number.isFinite(subtotal)) return "상품 금액 확인 중";
+  if (subtotal < coupon.minimumOrderAmount) return `${money(coupon.minimumOrderAmount, currency)} 이상 구매 시 사용 가능`;
+  if (subtotal <= 0) return "구매할 상품이 없어요";
+  return null;
 }

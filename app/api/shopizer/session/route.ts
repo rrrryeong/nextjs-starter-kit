@@ -1,5 +1,5 @@
-import { DEFAULT_COUNTRY } from "@/lib/shopizer";
 import { cookies } from "next/headers";
+import { DEFAULT_COUNTRY } from "@/lib/shopizer";
 import { AUTH_COOKIE, backendRequest, connectionError, proxyResponse, shopLanguage, storeCode, validOrigin } from "@/lib/shopizer-server";
 export async function GET() {
   if (!(await cookies()).has(AUTH_COOKIE)) return Response.json({ customer: null });
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
     const auth = await response.json();
     if (!auth.token) return Response.json({ message: "로그인 세션을 생성하지 못했어요." }, { status: 502 });
     (await cookies()).set(AUTH_COOKIE, auth.token, { httpOnly: true, sameSite: "lax", secure: new URL(request.url).protocol === "https:", path: "/", maxAge: 60 * 60 * 24 });
-    return Response.json({ success: true });
+    const welcomeCoupons = register ? auth.welcomeCoupons ?? (auth.welcomeCoupon ? [auth.welcomeCoupon] : []) : [];
+    return Response.json({ success: true, welcomeCoupon: welcomeCoupons[0] ?? null, welcomeCoupons });
   } catch { return connectionError(); }
 }
 export async function DELETE(request: Request) {

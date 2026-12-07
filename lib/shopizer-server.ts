@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 export const AUTH_COOKIE = "ondo-shopizer-session";
 export const storeCode = () => process.env.SHOPIZER_STORE || "DEFAULT";
-export const shopLanguage = () => process.env.SHOPIZER_LANGUAGE || "en";
+export const shopLanguage = () => process.env.SHOPIZER_LANGUAGE || "ko";
 export const backendUrl = () => new URL(process.env.SHOPIZER_API_URL || "http://localhost:8080");
 export function validOrigin(request: Request) { const origin = request.headers.get("origin"); return !origin || origin === new URL(request.url).origin; }
 export async function backendRequest(path: string, init: RequestInit = {}, query?: URLSearchParams, version = "v1") {

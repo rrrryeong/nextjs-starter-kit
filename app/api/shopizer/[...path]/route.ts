@@ -4,6 +4,8 @@ const routes: [string, RegExp][] = [
   ["GET", /^cart\/[A-Za-z0-9_-]+(\/total)?$/], ["POST", /^cart$/], ["PUT", /^cart\/[A-Za-z0-9_-]+$/],
   ["POST", /^cart\/[A-Za-z0-9_-]+\/(shipping|checkout|promo\/[^/]+)$/], ["GET", /^auth\/orders(\/\d+)?$/],
   ["POST", /^auth\/cart\/[A-Za-z0-9_-]+\/checkout$/], ["PATCH", /^auth\/customer\/address$/],
+  ["GET", /^auth\/customer\/cart$/],
+  ["GET", /^auth\/customer\/coupons$/], ["PUT", /^auth\/cart\/[A-Za-z0-9_-]+\/coupon$/], ["DELETE", /^auth\/cart\/[A-Za-z0-9_-]+\/coupon$/],
 ];
 async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params; const resource = path.join("/");
@@ -21,4 +23,4 @@ async function handle(request: Request, context: { params: Promise<{ path: strin
     return proxyResponse(await backendRequest(path.map(encodeURIComponent).join("/"), { method: request.method, body, headers: body ? { "Content-Type": "application/json" } : {} }, new URL(request.url).searchParams));
   } catch { return connectionError(); }
 }
-export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle;
+export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle; export const DELETE = handle;
