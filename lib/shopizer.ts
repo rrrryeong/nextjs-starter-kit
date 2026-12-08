@@ -126,6 +126,11 @@ export function orderTotalLabel(line: TotalLine): string {
   return labels[code] || labels[line.module?.toLowerCase() || ""] || labels[line.title.trim().toLowerCase()] || line.title;
 }
 
+export function couponLastValidDate(expiresAt: string): string {
+  // The API stores the first instant when the coupon can no longer be used.
+  return new Date(Date.parse(expiresAt) - 1).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
+}
+
 export function couponUnavailableReason(coupon: CustomerCoupon, items: CartItem[], currency: string, now = Date.now()): string | null {
   if (coupon.status !== "AVAILABLE") return ({ RESERVED: "사용 중", USED: "사용 완료", EXPIRED: "기간 만료" })[coupon.status];
   if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() <= now) return "기간 만료";
