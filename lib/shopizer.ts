@@ -47,7 +47,7 @@ export async function shopApi<T>(path: string, init: RequestInit = {}): Promise<
     };
     const code = data?.code || Object.keys(couponMessages).find((key) => typeof data?.message === "string" && data.message.includes(key));
     const fallback = response.status === 401 ? "로그인 정보를 확인해 주세요." : response.status === 404 ? "요청한 정보를 찾을 수 없어요." : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
-    const message = couponMessages[code] || (response.status === 401 ? "이메일과 비밀번호를 확인해 주세요. 세션이 만료되었다면 다시 로그인해 주세요." : response.status === 409 && path === "session" ? "이미 등록된 정보입니다. 입력 내용을 확인해 주세요." : data?.message || fallback);
+    const message = couponMessages[code] || (response.status === 401 ? "이메일과 비밀번호를 확인해 주세요. 세션이 만료되었다면 다시 로그인해 주세요." : response.status === 409 && path === "session" ? "이미 가입된 이메일이에요. 로그인하거나 다른 이메일로 가입해 주세요." : data?.message || fallback);
     throw new ApiError(message, response.status, code);
   }
   return data as T;
