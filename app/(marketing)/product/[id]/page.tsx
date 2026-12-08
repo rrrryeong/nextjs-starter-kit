@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Package, ShoppingBag } from "lucide-react";
 import { useShop } from "@/components/shop-provider";
 import { ProductImage, Quantity, StoreFooter, StoreHeader } from "@/components/storefront";
+import { ProductReviews } from "@/components/product-reviews";
 import { shopApi, productName, productPrice, optionName, type Product } from "@/lib/shopizer";
 
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -63,5 +64,6 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         <Link href="/order" className="cart-keep-shopping">주문 페이지로 이동 <ArrowRight size={15} /></Link>
         <div className="detail-shipping"><Package size={19} /><p>배송비와 세금은 배송지에 따라 주문 페이지에서 안내해 드립니다.</p></div>
       </section></div>}
+    {product && !loading && !error && <ProductReviews productId={product.id} />}
   </main><StoreFooter /><span role="status" className="sr-only">{added ? "장바구니에 상품을 담았습니다." : ""}</span></div>;
 }

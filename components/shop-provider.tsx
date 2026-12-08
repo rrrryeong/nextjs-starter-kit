@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, cartPath, couponUnavailableReason, shopApi, type Cart, type Customer, type CustomerCoupon, type ShopSettings } from "@/lib/shopizer";
+import { ApiError, cartPath, couponUnavailableReason, shopApi, type Cart, type Customer, type CustomerCoupon, type CustomerDetails, type ShopSettings } from "@/lib/shopizer";
 
 type ShopContext = {
   cart: Cart | null; customer: Customer | null; currency: string; settings: ShopSettings | null;
@@ -11,6 +11,7 @@ type ShopContext = {
   applyPromo: (code: string) => Promise<void>;
   selectCoupon: (id: string | null) => Promise<void>;
   refreshCart: () => Promise<void>; refreshCustomer: () => Promise<void>;
+  updateCustomer: (id: number, details: CustomerDetails) => void;
   refreshSettings: () => Promise<void>; logout: () => Promise<void>; completeOrder: () => void;
   lockCart: () => boolean; unlockCart: () => void;
 };
@@ -46,6 +47,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const refreshCustomer = useCallback(async () => {
     const session = await shopApi<{ customer: Customer | null }>("session"); setCustomer(session.customer);
   }, []);
+  function updateCustomer(id: number, details: CustomerDetails) {
+    setCustomer((current) => current?.id === id ? { ...current, ...details } : current);
+  }
   const refreshSettings = useCallback(async () => {
     const config = await shopApi<ShopSettings>("settings"); setSettings(config);
   }, []);
@@ -142,6 +146,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   function lockCart() { if (lock.current) return false; lock.current = true; setBusy(true); return true; }
   function unlockCart() { lock.current = false; setBusy(false); }
 
-  return <Context.Provider value={{ cart, customer, currency: settings?.currency || "CAD", settings, ready, busy, error, clearError: () => setError(""), addItem, changeItem, applyPromo, selectCoupon, refreshCart, refreshCustomer, refreshSettings, logout, lockCart, unlockCart, completeOrder: () => saveCart(null) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ cart, customer, currency: settings?.currency || "CAD", settings, ready, busy, error, clearError: () => setError(""), addItem, changeItem, applyPromo, selectCoupon, refreshCart, refreshCustomer, updateCustomer, refreshSettings, logout, lockCart, unlockCart, completeOrder: () => saveCart(null) }}>{children}</Context.Provider>;
 }
 export function useShop() { const shop = useContext(Context); if (!shop) throw new Error("ShopProvider is required"); return shop; }
