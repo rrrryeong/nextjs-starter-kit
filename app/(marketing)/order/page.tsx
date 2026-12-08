@@ -8,6 +8,10 @@ import { DeliveryFields } from "@/components/delivery-fields";
 import { CartRow, StoreHeader, StoreFooter } from "@/components/storefront";
 import { DEFAULT_COUNTRY, cartPath, shopApi, money, numericTotal, customerDeliveryAddress, orderTotalLabel, couponLastValidDate, couponUnavailableReason, type Address, type CustomerCoupon, type Shipping, type OrderTotals, type Confirmation, type Zone } from "@/lib/shopizer";
 
+function hasShippingRate(shipping: Shipping, quote: number | null) {
+  return shipping.freeShipping || !!quote || (shipping.shippingModule === "flatRate" && shipping.shippingQuote === true);
+}
+
 export default function OrderPage() {
   const { cart, busy, ready, customer, currency, settings, error: cartError, selectCoupon, completeOrder, refreshCart, updateCustomer, lockCart, unlockCart } = useShop();
   const [coupons, setCoupons] = useState<CustomerCoupon[]>([]);
@@ -40,7 +44,7 @@ export default function OrderPage() {
   }, [customer]);
   const items = cart?.products || [];
   const virtual = items.length > 0 && items.every((p) => p.productVirtual);
-  const shippingReady = virtual || (!!shipping && (!!quote || shipping.freeShipping));
+  const shippingReady = virtual || (!!shipping && hasShippingRate(shipping, quote));
   const payment = settings?.paymentMethods[0];
   const amount = totals ? numericTotal(totals) : null;
   const working = busy || quoting || submitting;
@@ -93,8 +97,9 @@ export default function OrderPage() {
         if (controller.signal.aborted) return;
         setShipping(next);
         const selected = next.selectedShippingOption || next.shippingOptions?.[0];
-        setQuote(selected?.shippingQuoteOptionId || null);
-        if (!next.freeShipping && !selected?.shippingQuoteOptionId) setError("배송 가능한 방법을 찾지 못했어요. 배송지를 확인해 주세요.");
+        const quoteId = selected?.shippingQuoteOptionId || null;
+        setQuote(quoteId);
+        if (!hasShippingRate(next, quoteId)) setError("배송 가능한 방법을 찾지 못했어요. 배송지를 확인해 주세요.");
       } catch (e) {
         if (!controller.signal.aborted) setError((e as Error).message);
       } finally {
@@ -147,6 +152,6 @@ export default function OrderPage() {
           setError(""); try { await selectCoupon(selected ? null : coupon.id); } catch (e) { setError((e as Error).message); }
         }}><span><strong>{coupon.name}</strong><small>{money(coupon.discountAmount, coupon.currency)} 할인 · {coupon.minimumOrderAmount > 0 ? `${money(coupon.minimumOrderAmount, coupon.currency)} 이상 구매 시` : "최소 구매 금액 없음"}</small>{coupon.expiresAt && <small>{couponLastValidDate(coupon.expiresAt)}까지</small>}{unavailable && <small>{unavailable}</small>}</span><span>{selected ? "선택됨 · 해제" : unavailable ? "사용 불가" : "선택"}</span></button>;
       })}</div> : !couponError && <p className="order-note">사용할 수 있는 쿠폰이 없어요.</p>}</section>}
-    </div><aside className="order-summary"><h2>주문 금액</h2>{calculating ? <p className="order-note" role="status">금액을 계산하고 있어요.</p> : totals ? <dl>{totals.totals.filter((line) => line.module !== "total" && line.code !== "order.total.total" && line.code !== "total").map((line, i) => <div key={`${line.code}-${i}`}><dt>{orderTotalLabel(line)}</dt><dd>{line.total}</dd></div>)}<div className="order-grand-total"><dt>총 주문 금액</dt><dd>{totals.total}</dd></div></dl> : <><dl><div><dt>상품 합계</dt><dd>{cart?.displaySubTotal}</dd></div></dl><p className="order-note">{virtual ? "주문 금액을 확인하고 있어요." : quoting ? "배송비를 계산하고 있어요." : "배송 정보를 입력하면 주문 금액이 자동으로 계산됩니다."}</p></>}<p className="order-note">통화 · {currency === "KRW" ? "원화" : currency}</p><label className="checkout-agreement"><input type="checkbox" checked={agreement} onChange={(e) => setAgreement(e.target.checked)} disabled={working || !totals} /><span>주문 상품, 배송지, 주문 금액을 확인했으며 주문에 동의합니다.</span></label><button type="submit" className="continue-shopping" disabled={!!selectedCouponUnavailable || uncertain || !zonesReady || !!zoneError || working || calculating || !shippingReady || !totals || amount === null || !payment || !agreement}>{submitting ? "주문을 접수하고 있어요…" : "주문 접수하기"}<ArrowRight size={16} /></button>{selectedCouponUnavailable && <p className="order-error" role="alert">선택한 쿠폰을 사용할 수 없어요. 쿠폰 선택을 해제하거나 구매 조건을 확인해 주세요.</p>}{error && <p role="alert" className="order-error">{error}</p>}{totals && amount === null && <p className="order-error" role="alert">최종 금액을 확인하지 못했어요. 상점에 문의해 주세요.</p>}{!virtual && error && !shippingReady && !quoting && <button className="cart-keep-shopping" type="button" disabled={working} onClick={() => setReload((n) => n + 1)}>주문 금액 다시 확인하기</button>}{shippingReady && !totals && !calculating && <button className="cart-keep-shopping" type="button" onClick={() => setReload((n) => n + 1)}>금액 다시 확인하기</button>}</aside></form>
+    </div><aside className="order-summary"><h2>주문 금액</h2>{calculating ? <p className="order-note" role="status">금액을 계산하고 있어요.</p> : totals ? <dl>{totals.totals.filter((line) => line.module !== "total" && line.code !== "order.total.total" && line.code !== "total").map((line, i) => <div key={`${line.code}-${i}`}><dt>{orderTotalLabel(line)}</dt><dd>{line.module === "shipping" && Number(line.value) === 0 ? "무료배송" : line.total}</dd></div>)}<div className="order-grand-total"><dt>총 주문 금액</dt><dd>{totals.total}</dd></div></dl> : <><dl><div><dt>상품 합계</dt><dd>{cart?.displaySubTotal}</dd></div></dl><p className="order-note">{virtual ? "주문 금액을 확인하고 있어요." : quoting ? "배송비를 계산하고 있어요." : "배송 정보를 입력하면 주문 금액이 자동으로 계산됩니다."}</p></>}<p className="order-note">통화 · {currency === "KRW" ? "원화" : currency}</p><label className="checkout-agreement"><input type="checkbox" checked={agreement} onChange={(e) => setAgreement(e.target.checked)} disabled={working || !totals} /><span>주문 상품, 배송지, 주문 금액을 확인했으며 주문에 동의합니다.</span></label><button type="submit" className="continue-shopping" disabled={!!selectedCouponUnavailable || uncertain || !zonesReady || !!zoneError || working || calculating || !shippingReady || !totals || amount === null || !payment || !agreement}>{submitting ? "주문을 접수하고 있어요…" : "주문 접수하기"}<ArrowRight size={16} /></button>{selectedCouponUnavailable && <p className="order-error" role="alert">선택한 쿠폰을 사용할 수 없어요. 쿠폰 선택을 해제하거나 구매 조건을 확인해 주세요.</p>}{error && <p role="alert" className="order-error">{error}</p>}{totals && amount === null && <p className="order-error" role="alert">최종 금액을 확인하지 못했어요. 상점에 문의해 주세요.</p>}{!virtual && error && !shippingReady && !quoting && <button className="cart-keep-shopping" type="button" disabled={working} onClick={() => setReload((n) => n + 1)}>주문 금액 다시 확인하기</button>}{shippingReady && !totals && !calculating && <button className="cart-keep-shopping" type="button" onClick={() => setReload((n) => n + 1)}>금액 다시 확인하기</button>}</aside></form>
   </>}</main><StoreFooter /></div>;
 }

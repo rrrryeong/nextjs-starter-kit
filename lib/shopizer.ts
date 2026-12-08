@@ -28,7 +28,14 @@ export type Country = { code: string; name: string };
 export type TotalLine = { code: string; module?: string; title: string; value: number; total: string; text?: string };
 export type OrderTotals = { total: string; subTotal: string; taxTotal: string; totals: TotalLine[] };
 export type ShippingOption = { shippingQuoteOptionId: number; optionName?: string; description?: string; optionPriceText?: string; optionPrice: number; note?: string };
-export type Shipping = { freeShipping: boolean; shippingText?: string; shippingOptions?: ShippingOption[]; selectedShippingOption?: ShippingOption };
+export type Shipping = {
+  freeShipping: boolean;
+  shippingQuote?: boolean;
+  shippingModule?: string;
+  shippingText?: string;
+  shippingOptions?: ShippingOption[];
+  selectedShippingOption?: ShippingOption;
+};
 export type PaymentMethod = { module: string; type: string; label: string };
 export type ShopSettings = { store: string; currency: string; language: string; paymentMethods: PaymentMethod[] };
 export type Order = {
