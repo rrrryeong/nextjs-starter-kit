@@ -46,7 +46,6 @@ export default function AccountPage({ initialMode = "login" }: { initialMode?: "
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
     const data = new FormData(event.currentTarget);
-    if (mode === "register" && data.get("password") !== data.get("repeatPassword")) { setError("비밀번호가 일치하지 않아요."); return; }
     setBusy(true); setError("");
     try {
       const session = await shopApi<{ welcomeCoupons: CustomerCoupon[] }>("session", { method: "POST", body: JSON.stringify({ action: mode, email: data.get("email"), password: data.get("password"), repeatPassword: data.get("repeatPassword"), firstName: data.get("firstName"), lastName: data.get("lastName") }) });
