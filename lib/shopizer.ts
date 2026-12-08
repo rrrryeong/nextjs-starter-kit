@@ -1,7 +1,7 @@
 export const DEFAULT_COUNTRY = "KR";
 export type Image = { path?: string; imageUrl?: string; name?: string; imageName?: string };
 export type Category = { id: number; code: string; description?: { name?: string }; children?: Category[] };
-export type OptionValue = { id: number; name?: string; defaultValue?: boolean; description?: string | { name?: string; description?: string }; price?: string };
+export type OptionValue = { id: number; name?: string; defaultValue?: boolean; sortOrder?: number; description?: string | { name?: string; description?: string }; price?: string };
 export type ProductOption = { id: number; name: string; readOnly?: boolean; optionValues?: OptionValue[] };
 export type Product = {
   id: number; sku: string; description?: { name?: string; description?: string };
@@ -11,7 +11,12 @@ export type Product = {
   quantityOrderMinimum?: number; quantityOrderMaximum?: number;
   options?: ProductOption[]; productVirtual?: boolean;
 };
-export type CartItem = Product & { subTotal: number; displaySubTotal?: string; cartItemattributes?: { id: number; option?: { name: string }; optionValue?: { name: string } }[] };
+export type CartItem = Product & {
+  cartItemId: number;
+  subTotal: number;
+  displaySubTotal?: string;
+  cartItemattributes?: { id: number; productAttributeId: number; option?: { name: string }; optionValue?: { name: string } }[];
+};
 export type Cart = { code: string; products: CartItem[]; quantity: number; subtotal: number; total: number; displaySubTotal?: string; displayTotal?: string; promoCode?: string; customerCouponId?: string | null; order?: number };
 export type Address = { firstName: string; lastName: string; address: string; city: string; postalCode: string; country: string; zone?: string; stateProvince?: string; phone: string };
 export type ApiAddress = { [Key in keyof Address]?: string | null };
@@ -26,7 +31,20 @@ export type ShippingOption = { shippingQuoteOptionId: number; optionName?: strin
 export type Shipping = { freeShipping: boolean; shippingText?: string; shippingOptions?: ShippingOption[]; selectedShippingOption?: ShippingOption };
 export type PaymentMethod = { module: string; type: string; label: string };
 export type ShopSettings = { store: string; currency: string; language: string; paymentMethods: PaymentMethod[] };
-export type Order = { id: number; datePurchased: string; orderStatus: string; total: { value?: number; text?: string }; currency: string; products?: { productName?: string; sku?: string; orderedQuantity?: number }[] };
+export type Order = {
+  id: number;
+  datePurchased: string;
+  orderStatus: string;
+  total: { value?: number; text?: string };
+  currency: string;
+  products?: {
+    id: number;
+    productName?: string;
+    sku?: string;
+    orderedQuantity?: number;
+    attributes?: { attributeName: string; attributeValue: string }[];
+  }[];
+};
 export const REVIEW_MIN_LENGTH = 10;
 export const REVIEW_MAX_LENGTH = 1000;
 export type Review = { id: number; rating: number; content: string; date: string; author: string; mine: boolean };
@@ -58,6 +76,7 @@ export async function shopApi<T>(path: string, init: RequestInit = {}): Promise<
   return data as T;
 }
 export const productName = (p: Product) => p.description?.name || p.sku;
+export const selectableOptions = (p: Product) => (p.options || []).filter((option) => !option.readOnly && option.optionValues?.length);
 export const optionName = (value: OptionValue) => value.name || (typeof value.description === "object" ? value.description.name : value.description) || String(value.id);
 export const money = (value: number, currency = "CAD") => new Intl.NumberFormat("ko-KR", { style: "currency", currency }).format(value);
 export const productPrice = (p: Product, currency: string) => p.finalPrice || money(p.price, currency);

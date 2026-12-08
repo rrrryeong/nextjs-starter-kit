@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError, cartPath, couponUnavailableReason, shopApi, type Cart, type Customer, type CustomerCoupon, type CustomerDetails, type ShopSettings } from "@/lib/shopizer";
+import { ApiError, cartPath, couponUnavailableReason, shopApi, type Cart, type CartItem, type Customer, type CustomerCoupon, type CustomerDetails, type ShopSettings } from "@/lib/shopizer";
 
 type ShopContext = {
   cart: Cart | null; customer: Customer | null; currency: string; settings: ShopSettings | null;
   ready: boolean; busy: boolean; error: string; clearError: () => void;
   addItem: (sku: string, quantity?: number, attributes?: number[]) => Promise<void>;
-  changeItem: (sku: string, quantity: number) => Promise<void>;
+  changeItem: (item: CartItem, quantity: number) => Promise<void>;
   applyPromo: (code: string) => Promise<void>;
   selectCoupon: (id: string | null) => Promise<void>;
   refreshCart: () => Promise<void>; refreshCustomer: () => Promise<void>;
@@ -97,18 +97,21 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const addItem = (sku: string, quantity = 1, attributes: number[] = []) => mutate(async () => {
     if (!cartRestored.current) await refreshCart();
     const current = currentCart.current;
-    const existing = current?.products.find((p) => p.sku === sku);
-    if (existing && (attributes.length || existing.cartItemattributes?.length)) throw new Error("이미 담긴 옵션 상품이에요. 수량은 장바구니에서 변경해 주세요. 다른 옵션을 담으려면 기존 상품을 먼저 삭제해 주세요.");
+    const existing = current?.products.find((item) => {
+      const selected = item.cartItemattributes || [];
+      return item.sku === sku && selected.length === attributes.length
+        && selected.every((attribute) => attributes.includes(attribute.productAttributeId));
+    });
     return shopApi<Cart>(current ? cartPath(current.code) : "cart", { method: current ? "PUT" : "POST", body: JSON.stringify({ product: sku, quantity: (existing?.quantity || 0) + quantity, attributes: attributes.map((id) => ({ id })) }) });
   });
-  const changeItem = (sku: string, quantity: number) => mutate(async () => {
+  const changeItem = ({ cartItemId, sku }: CartItem, quantity: number) => mutate(async () => {
     if (!currentCart.current) throw new Error("장바구니를 다시 확인해 주세요.");
     const current = currentCart.current;
     const nextQuantity = Math.max(0, quantity);
     if (current.customerCouponId) {
       const coupons = await shopApi<CustomerCoupon[]>("auth/customer/coupons");
       const selected = coupons.find((coupon) => coupon.id === current.customerCouponId);
-      const projectedItems = current.products.map((item) => item.sku === sku
+      const projectedItems = current.products.map((item) => item.cartItemId === cartItemId
         ? { ...item, quantity: nextQuantity, subTotal: item.quantity > 0 ? item.subTotal / item.quantity * nextQuantity : 0 }
         : item);
       if (!selected || couponUnavailableReason(selected, projectedItems, settings?.currency || "KRW")) {
@@ -117,12 +120,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }
     }
     try {
-      return await shopApi<Cart>(cartPath(current.code), { method: "PUT", body: JSON.stringify({ product: sku, quantity: nextQuantity }) });
+      return await shopApi<Cart>(cartPath(current.code), { method: "PUT", body: JSON.stringify({ product: sku, cartItemId, quantity: nextQuantity }) });
     } catch (e) {
       if (nextQuantity === 0 && e instanceof ApiError && e.status === 404) {
         try {
           const remaining = await loadCart(current.code);
-          if (!remaining.products.some((item) => item.sku === sku)) return remaining;
+          if (!remaining.products.some((item) => item.cartItemId === cartItemId)) return remaining;
         } catch (verificationError) {
           if (verificationError instanceof ApiError && verificationError.status === 404) return null;
         }

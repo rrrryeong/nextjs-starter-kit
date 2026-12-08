@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight, ShoppingBag, Plus, Check, Package, Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
-import { productName, productPrice, photo, flattenCategories, shopApi, type Product, type Category } from "@/lib/shopizer";
+import { productName, productPrice, selectableOptions, photo, flattenCategories, shopApi, type Product, type Category } from "@/lib/shopizer";
 import { useShop } from "@/components/shop-provider";
 import { StoreHeader, StoreFooter, ProductImage } from "@/components/storefront";
 
@@ -55,7 +55,7 @@ export default function HomePage() {
       {shopError && <div className="store-inline-alert" role="alert">{shopError}<button onClick={retry}>다시 시도</button></div>}
       {loading ? <div className="product-grid" aria-busy="true" aria-label="상품을 불러오는 중">{Array.from({ length: 6 }, (_, i) => <div className="product-skeleton" key={i}><div /><span /><span /></div>)}</div> : error ? <div className="collection-empty" role="alert"><RefreshCw size={32} strokeWidth={1} /><h3>상품을 불러오지 못했어요.</h3><p>{error}</p><button className="order-outline" onClick={retry}>다시 불러오기 <ArrowRight size={15} /></button></div> : !products.length ? <div className="collection-empty"><Package size={38} strokeWidth={1} /><span className="eyebrow">GOOD THINGS TAKE TIME</span><h3>{query || category !== null ? "찾으시는 상품이 없어요." : "새로운 물건을 준비하고 있어요."}</h3><p>{query || category !== null ? "다른 검색어나 카테고리로 둘러보세요." : "곧 일상을 채울 좋은 물건들로 찾아올게요."}</p><button className="order-outline" onClick={() => { setSearch(""); setQuery(""); setCategory(null); setPage(0); retry(); }}>{query || category !== null ? "전체 상품 보기" : "새로고침"} <ArrowRight size={15} /></button></div> : <div className="product-grid">{products.map((p) => {
         const unavailable = p.available === false || p.canBePurchased === false;
-        const options = !!p.options?.length;
+        const options = selectableOptions(p).length > 0;
         return <article className="product" key={p.id}><div className="product-image"><Link href={`/product/${p.id}`} aria-label={`${productName(p)} 자세히 보기`}><ProductImage image={p.image} alt={productName(p)} /></Link>{(unavailable || p.discounted) && <span className="product-label">{unavailable ? "SOLD OUT" : "SALE"}</span>}{options ? <Link className="product-option-link" href={`/product/${p.id}`} aria-label={`${productName(p)} 옵션 확인`}><ArrowUpRight size={18} /></Link> : <button disabled={busy || !ready || unavailable} onClick={() => { void add(p); }} aria-label={`${productName(p)} 장바구니 담기`} className={added === p.sku ? "added" : ""}>{added === p.sku ? <Check size={19} /> : <Plus size={20} />}</button>}</div><div className="product-meta"><h3><Link href={`/product/${p.id}`}>{productName(p)}</Link></h3><span>{p.categories?.[0]?.description?.name}</span></div><p className="product-color">{p.sku}</p><p className="product-price">{productPrice(p, currency)}{p.discounted && p.originalPrice && <del>{p.originalPrice}</del>}</p></article>;
       })}</div>}
       {pages > 1 && <nav className="store-pagination" aria-label="상품 페이지"><button disabled={loading || page === 0} onClick={() => setPage((n) => n - 1)} aria-label="이전 페이지"><ChevronLeft size={17} /></button><span>{page + 1} / {pages}</span><button disabled={loading || page + 1 >= pages} onClick={() => setPage((n) => n + 1)} aria-label="다음 페이지"><ChevronRight size={17} /></button></nav>}

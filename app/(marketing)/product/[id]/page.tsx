@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Package, ShoppingBag } from "lucide-react
 import { useShop } from "@/components/shop-provider";
 import { ProductImage, Quantity, StoreFooter, StoreHeader } from "@/components/storefront";
 import { ProductReviews } from "@/components/product-reviews";
-import { shopApi, productName, productPrice, optionName, type Product } from "@/lib/shopizer";
+import { shopApi, productName, productPrice, selectableOptions, optionName, type Product } from "@/lib/shopizer";
 
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -25,7 +25,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
       setLoading(true); setError("");
       await shopApi<Product>(`product/${encodeURIComponent(id)}`, { signal: controller.signal }).then((p) => {
         setProduct(p); setQuantity(p.quantityOrderMinimum || 1); setImageIndex(0);
-        setSelection(Object.fromEntries((p.options || []).flatMap((option) => {
+        setSelection(Object.fromEntries(selectableOptions(p).flatMap((option) => {
           const value = option.optionValues?.find((v) => v.defaultValue);
           return value ? [[option.id, value.id]] : [];
         })));
@@ -36,8 +36,8 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   useEffect(() => { if (!added) return; const timer = setTimeout(() => setAdded(false), 2000); return () => clearTimeout(timer); }, [added]);
   const images = product?.images?.length ? product.images : product?.image ? [product.image] : [];
   const unavailable = product?.available === false || product?.canBePurchased === false;
-  const options = product?.options?.filter((option) => !option.readOnly) || [];
-  const selected = options.every((option) => !!selection[option.id]);
+  const options = product ? selectableOptions(product) : [];
+  const selected = options.every((option) => option.optionValues?.some((value) => value.id === selection[option.id]));
   const description = product?.description?.description?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ");
   async function add() {
     if (!product || !selected) return;
@@ -56,8 +56,15 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         <h1>{productName(product)}</h1><p className="product-color">{product.sku}</p>
         <p className="detail-price">{productPrice(product, currency)}{product.discounted && product.originalPrice && <del>{product.originalPrice}</del>}</p>
         <p className="detail-description">{description || "매일의 일상에 더하는 좋은 물건. 상품 정보와 선택한 수량을 확인해 주세요."}</p>
-        {options.map((option) => <label className="detail-option" key={option.id}>{option.name}<select value={selection[option.id] || ""} disabled={busy || unavailable} onChange={(e) => { setSelection((old) => ({ ...old, [option.id]: Number(e.target.value) })); setAdded(false); }}><option value="" disabled>옵션을 선택해 주세요</option>{option.optionValues?.map((value) => <option key={value.id} value={value.id}>{optionName(value)}{value.price ? ` (+${value.price})` : ""}</option>)}</select></label>)}
-        {!!options.length && <p className="order-note">옵션을 선택해 주세요. 추가 금액은 장바구니에 반영됩니다.</p>}
+        {options.map((option) => <label className="detail-option" key={option.id}>
+          {option.name}
+          <select value={selection[option.id] || ""} required disabled={busy || unavailable} onChange={(e) => { setSelection((old) => ({ ...old, [option.id]: Number(e.target.value) })); setAdded(false); }}>
+            <option value="" disabled>옵션을 선택해 주세요</option>
+            {option.optionValues?.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((value) =>
+              <option key={value.id} value={value.id}>{optionName(value)}{value.price ? ` (+${value.price})` : ""}</option>
+            )}
+          </select>
+        </label>)}
         <div className="detail-quantity"><span>수량</span><Quantity name={productName(product)} quantity={quantity} min={product.quantityOrderMinimum || 1} max={product.quantityOrderMaximum && product.quantityOrderMaximum > 0 ? product.quantityOrderMaximum : 99} disabled={busy || unavailable} onChange={setQuantity} /></div>
         <button className="continue-shopping" disabled={!ready || busy || unavailable || !selected} onClick={() => { void add(); }}>{added ? <><Check size={17} /> 장바구니에 담았어요</> : unavailable ? "품절된 상품입니다" : <><ShoppingBag size={17} />{busy ? "담고 있어요…" : selected ? "장바구니 담기" : "옵션을 선택해 주세요"}</>}</button>
         {cartError && <p className="order-error" role="alert">{cartError}</p>}

@@ -48,7 +48,7 @@
 .detail-option strong { font-weight:500; color:#434e39; }
 .detail-option { display:block; }
 .detail-option select { display:block; width:100%; border:1px solid #dbe0d0; padding:12px; background:#fffefa; margin-top:8px; color:#343e2c; }
-.cart-item .cart-option,.order-product .cart-option { font-size:10px; color:#849075; margin:5px 0; }
+.cart-item .cart-option,.order-product .cart-option,.order-detail-line .cart-option { font-size:10px; color:#849075; margin:5px 0; }
 .product-thumbnails { display:flex; gap:10px; overflow:auto; margin-top:15px; }
 .product-thumbnails button { flex-shrink:0; width:70px; height:70px; border:1px solid transparent; padding:3px; }
 .product-thumbnails button.active { border-color:#677952; }
