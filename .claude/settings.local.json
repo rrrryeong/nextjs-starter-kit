@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node:*)",
+      "Bash(npx shadcn@latest add sidebar table pagination tabs accordion command popover -y)",
+      "Bash(rm:*)",
+      "Bash(npm run:*)",
+      "mcp__playwright",
+      "mcp__sequential-thinking",
+      "Bash(bash /c/Users/user-pc/Desktop/develop/claude-nextjs-starts/.claude/hooks/notify-stop.sh)",
+      "Bash(bash -x /c/Users/user-pc/Desktop/develop/claude-nextjs-starts/.claude/hooks/notify-stop.sh)",
+      "Bash(git push:*)"
+    ]
+  }
+}
